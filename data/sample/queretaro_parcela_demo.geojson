@@ -1,0 +1,26 @@
+{
+  "type": "FeatureCollection",
+  "name": "queretaro_parcela_demo_sintetica",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Parcela Demo Querétaro — El Marqués (Sintética)",
+        "data_origin": "synthetic_demo",
+        "nota": "Datos sintéticos generados exclusivamente para demostración académica."
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-100.3420, 20.6620],
+            [-100.3375, 20.6620],
+            [-100.3375, 20.6656],
+            [-100.3420, 20.6656],
+            [-100.3420, 20.6620]
+          ]
+        ]
+      }
+    }
+  ]
+}

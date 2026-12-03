@@ -1,0 +1,5 @@
+nombre,total_depth_mm,intensity_mm_h,duration_min,start_time,end_time,nota
+Lluvia ligera junio (Demo),16.5,11.0,90,2026-06-10T16:00:00Z,2026-06-10T17:30:00Z,sintetico_demo_queretaro
+Tormenta julio (Demo),46.0,30.67,90,2026-07-15T18:00:00Z,2026-07-15T19:30:00Z,sintetico_demo_queretaro
+Aguacero fuerte agosto (Demo),74.0,37.0,120,2026-08-20T17:15:00Z,2026-08-20T19:15:00Z,sintetico_demo_queretaro
+Tormenta severa septiembre (Demo),92.0,46.0,120,2026-09-09T19:00:00Z,2026-09-09T21:00:00Z,sintetico_demo_queretaro

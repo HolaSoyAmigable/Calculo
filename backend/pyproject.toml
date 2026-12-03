@@ -1,0 +1,52 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hidroagro-backend"
+version = "0.1.0"
+description = "Backend FastAPI para la plataforma web de análisis de escurrimiento superficial"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.111.0",
+    "uvicorn[standard]>=0.30.0",
+    "pydantic>=2.7.0",
+    "pydantic-settings>=2.3.0",
+    "email-validator>=2.1.1",
+    "sqlalchemy>=2.0.30",
+    "geoalchemy2>=0.15.0",
+    "psycopg[binary]>=3.1.19",
+    "alembic>=1.13.1",
+    "pyjwt>=2.8.0",
+    "argon2-cffi>=23.1.0",
+    "python-multipart>=0.0.9",
+    "slowapi>=0.1.9",
+    "redis>=5.0.4",
+    "rq>=1.16.2",
+    "openpyxl>=3.1.2",
+    "pyshp>=2.3.1",
+    "pillow>=10.3.0",
+    "matplotlib>=3.8.0",
+    "reportlab>=4.2.0",
+    "hydrology-engine>=1.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "httpx>=0.27.0",
+    "ruff>=0.4.0",
+    "mypy>=1.10.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["app*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.mypy]
+python_version = "3.11"
+ignore_missing_imports = true
