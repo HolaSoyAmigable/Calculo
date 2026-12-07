@@ -59,6 +59,20 @@ def test_scs_cn_amc_monotonicity_and_lambda_sensitivity() -> None:
     assert r_lam05.runoff_mm > r2.runoff_mm
 
 
+def test_scs_lag_matches_nrcs_imperial_formula() -> None:
+    """SCS Lag NRCS en unidades originales: t_L = l^0.8 (S+1)^0.7 / (1900 Y^0.5) [h], l en ft.
+    L = 500 m (1640.42 ft), Y = 2 %, CN = 80 -> S + 1 = 3.5 in -> t_L = 0.334 h -> tc = 33.38 min.
+    """
+    l_ft = 500.0 * 3.28084
+    t_lag_hr = (l_ft**0.8) * ((1000.0 / 80.0 - 9.0) ** 0.7) / (1900.0 * (2.0**0.5))
+    expected_tc = t_lag_hr / 0.6 * 60.0
+    tc = compute_time_of_concentration(
+        channel_length_m=500.0, channel_slope_m_m=0.02, method="scs_lag", cn=80.0
+    )
+    assert abs(tc - expected_tc) / expected_tc < 0.005
+    assert abs(tc - 33.38) < 0.1
+
+
 def test_rational_method_and_kirpich_reference() -> None:
     """Caso calculado a mano:
     C = 0.55, i = 45 mm/h, A = 18 ha -> Q = 0.55 * 45 * 18 / 360 = 1.2375 m³/s.

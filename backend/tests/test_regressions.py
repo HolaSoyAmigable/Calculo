@@ -6,6 +6,7 @@ import uuid
 from collections.abc import Callable
 from pathlib import Path
 
+import pytest
 from app.core.config import get_settings
 from fastapi.testclient import TestClient
 
@@ -133,3 +134,59 @@ def test_corrupted_imports_and_invalid_batch_points_return_422(
         headers=headers,
     )
     assert resp_owner.status_code == 404
+
+
+def test_simulation_edge_cases_cn_out_of_scs_lag_range_and_zero_runoff(
+    client: TestClient,
+    auth_headers: Callable[[str, str], dict[str, str]],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("STORAGE_DIR", str(tmp_path / "storage"))
+    get_settings.cache_clear()
+    headers = auth_headers("analista@hidroagro.demo", "Analista123!")
+
+    parcels = client.get("/api/v1/parcels", headers=headers).json()
+    pid = next(p for p in parcels if p["points_count"] > 10)["id"]
+    dem_id = client.post(
+        f"/api/v1/parcels/{pid}/dems/interpolate",
+        headers=headers,
+        json={"method": "idw", "resolution_m": 10.0},
+    ).json()["id"]
+
+    # CN 50 en AMC I -> CN ajustado 29.6 (< 30): antes devolvía 422 con SCS Lag
+    resp = client.post(
+        "/api/v1/simulations",
+        headers=headers,
+        json={
+            "parcel_id": pid,
+            "dem_id": dem_id,
+            "scenario_type": "custom",
+            "precipitation_mm": 60.0,
+            "duration_min": 90.0,
+            "cn_override": 50.0,
+            "amc_condition": "I",
+            "tc_method": "scs_lag",
+        },
+    )
+    assert resp.status_code == 201, resp.text
+    assert any("SCS Lag" in w for w in resp.json()["warnings_json"])
+
+    # Lluvia menor que Ia: Q = 0 -> no debe reportarse tirante ni velocidad en el cauce
+    resp_dry = client.post(
+        "/api/v1/simulations",
+        headers=headers,
+        json={
+            "parcel_id": pid,
+            "dem_id": dem_id,
+            "scenario_type": "custom",
+            "precipitation_mm": 3.0,
+            "duration_min": 60.0,
+            "cn_override": 60.0,
+        },
+    )
+    assert resp_dry.status_code == 201, resp_dry.text
+    metrics = resp_dry.json()["summary_metrics"]
+    assert metrics["scs_cn"]["runoff_mm"] == 0.0
+    assert metrics["water_depth_m"] == 0.0
+    assert metrics["velocity_m_s"] == 0.0

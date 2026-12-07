@@ -12,6 +12,9 @@ from typing import Literal
 
 TCMethod = Literal["kirpich", "scs_lag"]
 
+# Coeficiente de la fórmula SCS Lag para L en metros: (1 m = 3.28084 ft)^0.8 / 1900
+_SCS_LAG_COEF_SI = (3.28084**0.8) / 1900.0
+
 
 @dataclass(frozen=True, slots=True)
 class RationalResult:
@@ -39,7 +42,9 @@ def compute_time_of_concentration(
     """Calcula el tiempo de concentración t_c en minutos.
 
     - Kirpich (1940): t_c = 0.0195 * L^0.77 * S^(-0.385)  [min], L en m, S en m/m.
-    - SCS Lag (NRCS): t_L = 0.00526 * L^0.8 * ((1000/CN) - 9)^0.7 * Y^(-0.5)  [h],
+    - SCS Lag (NRCS): t_L = L_ft^0.8 * ((1000/CN) - 9)^0.7 / (1900 * Y^0.5)  [h], L_ft en pies.
+                      Con L en metros: t_L = 0.001362 * L^0.8 * ((1000/CN) - 9)^0.7 * Y^(-0.5),
+                      ya que 3.28084^0.8 / 1900 = 0.0013617.
                       t_c = (t_L / 0.6) * 60  [min], con Y = pendiente en %.
     """
     if channel_length_m <= 0.0:
@@ -56,8 +61,8 @@ def compute_time_of_concentration(
             raise ValueError(f"CN fuera de rango [30, 99] para SCS Lag: {cn}")
         slope_pct = channel_slope_m_m * 100.0
         s_factor = max(0.1, (1000.0 / cn) - 9.0)
-        # Fórmula SCS Lag en SI (L en m, Y en %) -> horas
-        t_lag_hr = 0.00526 * (channel_length_m**0.8) * (s_factor**0.7) * (slope_pct**-0.5)
+        # Fórmula SCS Lag (NRCS) convertida a L en m (Y en %) -> horas
+        t_lag_hr = _SCS_LAG_COEF_SI * (channel_length_m**0.8) * (s_factor**0.7) * (slope_pct**-0.5)
         tc_min = (t_lag_hr / 0.6) * 60.0
         return round(float(tc_min), 2)
 

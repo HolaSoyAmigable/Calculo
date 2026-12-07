@@ -66,7 +66,7 @@ $$Q = \begin{cases} \dfrac{(P - I_a)^2}{P - I_a + S} & \text{si } P > I_a \\ 0 &
 ### 4.3 Método Racional y Tiempo de Concentración
 $$Q_p = \frac{C \cdot i \cdot A}{360} \quad [\text{m}^3/\text{s}], \quad i \text{ en mm/h}, \; A \text{ en ha}$$
 - **Kirpich (1940):** $t_c = 0.0195 \, L^{0.77} \, S^{-0.385}\;[\text{min}]$ ($L$ en m, $S$ en m/m).
-- **SCS Lag (NRCS):** $t_L = 0.00526 \, L^{0.8} \, \left(\frac{1000}{CN} - 9\right)^{0.7} Y^{-0.5}\;[\text{h}]$, $t_c = (t_L / 0.6)\cdot 60\;[\text{min}]$ ($Y$ pendiente en %).
+- **SCS Lag (NRCS):** $t_L = 0.001362 \, L^{0.8} \, \left(\frac{1000}{CN} - 9\right)^{0.7} Y^{-0.5}\;[\text{h}]$, $t_c = (t_L / 0.6)\cdot 60\;[\text{min}]$ ($Y$ pendiente en %).
 - **Validaciones automáticas:** se emiten advertencias explícitas si $A > A_{\max}$ (80 ha por defecto, configurable) o si la duración de la tormenta $D < t_c$.
 
 ### 4.4 Hidrograma Unitario Sintético SCS y Tirante en Cauce
