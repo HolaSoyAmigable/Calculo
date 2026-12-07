@@ -37,6 +37,10 @@ SCENARIO_PRESETS: dict[str, tuple[float, float, str]] = {
     "high": (90.0, 120.0, "Escenario Alta intensidad (90 mm / 120 min)"),
 }
 
+# Rango de CN admitido por la fórmula SCS Lag (hydrology_engine.rational)
+SCS_LAG_CN_MIN = 30.0
+SCS_LAG_CN_MAX = 99.0
+
 # Láminas sintéticas de referencia por periodo de retorno (zona Bajío, 90 min)
 RETURN_PERIOD_DEPTHS_MM: dict[int, float] = {
     2: 32.0,
@@ -203,6 +207,15 @@ def run_hydrological_simulation(
         if payload.runoff_c_override is not None
         else max(0.15, min(0.95, scs_res.runoff_coefficient if scs_res.runoff_mm > 0 else 0.25))
     )
+    # SCS Lag solo es válido para CN en [30, 99]; el ajuste AMC I/III puede sacar al CN de ese
+    # rango (p. ej. CN 50 en AMC I -> 29.6), así que se acota en lugar de abortar la simulación.
+    cn_for_tc = min(SCS_LAG_CN_MAX, max(SCS_LAG_CN_MIN, scs_res.cn_adjusted))
+    if payload.tc_method == "scs_lag" and cn_for_tc != scs_res.cn_adjusted:
+        extra_warnings.append(
+            f"El CN ajustado ({scs_res.cn_adjusted:.1f}) está fuera del rango de la fórmula "
+            f"SCS Lag [{SCS_LAG_CN_MIN:.0f}, {SCS_LAG_CN_MAX:.0f}]; se usó CN={cn_for_tc:.0f} "
+            "para el tiempo de concentración."
+        )
     rational_res = compute_rational_method(
         runoff_coefficient_c=c_val,
         intensity_mm_h=intensity_mm_h,
@@ -211,7 +224,7 @@ def run_hydrological_simulation(
         channel_length_m=ch_len,
         channel_slope_m_m=ch_slope,
         tc_method=payload.tc_method,
-        cn=scs_res.cn_adjusted,
+        cn=cn_for_tc,
         max_area_ha=payload.rational_max_area_ha,
     )
 
@@ -236,7 +249,14 @@ def run_hydrological_simulation(
     _, dep_depth = priority_flood_fill(dem_grid.elevation, epsilon=0.0)
     valid_mask = np.isfinite(dem_grid.elevation)
 
-    effective_peak_q = max(hydrograph.peak_discharge_m3_s, rational_res.peak_discharge_m3_s * 0.5)
+    if scs_res.runoff_mm <= 0.0 and payload.runoff_c_override is None:
+        # Sin escurrimiento SCS-CN no hay caudal que enrutar ni tirante en el cauce; el Racional
+        # con C mínimo (0.15-0.25) solo queda como dato informativo en summary_metrics.
+        effective_peak_q = 0.0
+    else:
+        effective_peak_q = max(
+            hydrograph.peak_discharge_m3_s, rational_res.peak_discharge_m3_s * 0.5
+        )
     routed = route_runoff_spatial(
         flow_direction=fdir,
         valid_mask=valid_mask,

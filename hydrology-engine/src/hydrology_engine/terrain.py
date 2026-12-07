@@ -76,6 +76,18 @@ def compute_slope(elevation: np.ndarray, cell_size_m: float) -> tuple[np.ndarray
     return slope_deg, slope_pct
 
 
+_F32_INF = np.float32(np.inf)
+
+
+def _next_float32_above(base_z: float, target_z: float) -> float:
+    """Redondea target_z a float32 garantizando que quede estrictamente sobre base_z."""
+    candidate = np.float32(target_z)
+    base32 = np.float32(base_z)
+    if candidate <= base32:
+        candidate = np.nextafter(base32, _F32_INF)
+    return float(candidate)
+
+
 def priority_flood_fill(
     elevation: np.ndarray,
     *,
@@ -89,8 +101,14 @@ def priority_flood_fill(
 
     Returns:
         (filled_elevation, depression_depth_m)
+
+    El resultado se entrega en float32. Con epsilon > 0, cada celda elevada queda estrictamente
+    por encima de la celda desde la que se alcanzó *en float32*: entre 1024 y 2048 m la
+    resolución de float32 es ~1.2e-4 m, mayor que un epsilon típico (1e-4), y sumar epsilon
+    sin más produciría planicies sin dirección de flujo D8 al convertir a float32.
     """
-    z = elevation.astype(np.float64)
+    # Trabajar sobre valores representables en float32 para que la salida conserve el orden
+    z = elevation.astype(np.float32).astype(np.float64)
     rows, cols = z.shape
     valid = np.isfinite(z)
     filled = np.full((rows, cols), np.nan, dtype=np.float64)
@@ -136,6 +154,8 @@ def priority_flood_fill(
                 min_allowed = curr_z + epsilon
                 if nbr_z < min_allowed:
                     new_z = min_allowed
+                    if epsilon > 0.0:
+                        new_z = _next_float32_above(curr_z, new_z)
                 else:
                     new_z = nbr_z
                 filled[nr, nc] = new_z
