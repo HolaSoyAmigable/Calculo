@@ -23,7 +23,7 @@
 1. **IDW (Inverse Distance Weighting):**
    $$\hat{z}(x_0) = \frac{\sum_{i=1}^{k} w_i z_i}{\sum_{i=1}^{k} w_i}, \qquad w_i = \frac{1}{d(x_0, x_i)^p}$$
    con $p = 2.0$ por defecto y $k \le 12$ vecinos más cercanos (`cKDTree`).
-2. **TIN lineal:** triangulación de Delaunay con interpolación baricéntrica (`LinearNDInterpolator`) y vecino más cercano fuera del envolvente convexo.
+2. **TIN lineal:** triangulación de Delaunay con interpolación baricéntrica (`LinearNDInterpolator`) y vecino más cercano fuera del envolvente convexo; si los puntos son colineales o tienen coordenadas XY duplicadas (`QhullError`), respalda automáticamente con IDW.
 3. **Kriging ordinario local:** variograma esférico estimado automáticamente desde la varianza muestral y extensión espacial, resolviendo el sistema de Kriging ordinario por vecindario local ($k \le 16$).
 
 ### 2.2 Pendiente (Operador de Horn, 1981)
@@ -35,7 +35,8 @@ $$\theta_{\text{deg}} = \arctan\!\left(\sqrt{\left(\frac{\partial z}{\partial x}
 Se emplea el algoritmo **Priority-Flood** con cola de prioridad mínima desde la frontera del polígono:
 - Profundidad de depresión: $\Delta z = \max(0, z_{\text{filled}} - z_{\text{raw}})$.
 - Volumen potencial de encharcamiento: $V_{\text{dep}} = \sum_{\Delta z > 0.01} \Delta z \cdot \Delta x^2$.
-- En hidrología espacial se añade un gradiente mínimo ($\epsilon = 10^{-4}\text{ m}$) para resolver planicies; opcionalmente `preserve_depressions=True` conserva depresiones reales con profundidad $\ge h_{\min}$ como sumideros de encharcamiento.
+- En hidrología espacial se añade un gradiente mínimo ($\epsilon = 10^{-4}\text{ m}$) para resolver planicies. Dado que el DEM se persiste en `float32` —cuya resolución entre $1024$ y $2048\text{ m}$ (como en Querétaro, $\approx 1900\text{ m.s.n.m.}$) es de $\approx 1.22 \times 10^{-4}\text{ m} > 10^{-4}\text{ m}$—, cada celda elevada se avanza mediante `np.nextafter` (`_next_float32_above`) para garantizar que quede estrictamente por encima de su predecesora en `float32` y evitar planicies sin dirección D8.
+- Opcionalmente, `preserve_depressions=True` conserva depresiones reales con profundidad $\ge h_{\min}$ como sumideros de encharcamiento.
 
 ---
 
@@ -66,8 +67,10 @@ $$Q = \begin{cases} \dfrac{(P - I_a)^2}{P - I_a + S} & \text{si } P > I_a \\ 0 &
 ### 4.3 Método Racional y Tiempo de Concentración
 $$Q_p = \frac{C \cdot i \cdot A}{360} \quad [\text{m}^3/\text{s}], \quad i \text{ en mm/h}, \; A \text{ en ha}$$
 - **Kirpich (1940):** $t_c = 0.0195 \, L^{0.77} \, S^{-0.385}\;[\text{min}]$ ($L$ en m, $S$ en m/m).
-- **SCS Lag (NRCS):** $t_L = 0.001362 \, L^{0.8} \, \left(\frac{1000}{CN} - 9\right)^{0.7} Y^{-0.5}\;[\text{h}]$, $t_c = (t_L / 0.6)\cdot 60\;[\text{min}]$ ($Y$ pendiente en %).
-- **Validaciones automáticas:** se emiten advertencias explícitas si $A > A_{\max}$ (80 ha por defecto, configurable) o si la duración de la tormenta $D < t_c$.
+- **SCS Lag (NRCS):** $t_L = 0.001362 \, L^{0.8} \, \left(\frac{1000}{CN} - 9\right)^{0.7} Y^{-0.5}\;[\text{h}]$ (donde $0.001362 = 3.28084^{0.8}/1900$ convierte la ecuación imperial en pies a $L$ en metros), $t_c = (t_L / 0.6)\cdot 60\;[\text{min}]$ ($Y$ pendiente en %).
+- **Validaciones automáticas y casos límite:**
+  - Se emiten advertencias explícitas si $A > A_{\max}$ (80 ha por defecto, configurable) o si la duración de la tormenta $D < t_c$.
+  - La fórmula empírica **SCS Lag** es válida para $CN \in [30, 99]$. Si el ajuste por humedad antecedente (AMC I o III) lleva el CN fuera de ese intervalo (p. ej., $CN_{\text{II}}=50$ en AMC I $\Rightarrow 29.6$), el servicio de simulación acota el valor usado en $t_c$ a $[30, 99]$ y agrega una advertencia explícita en `warnings_json` en lugar de abortar el cálculo.
 
 ### 4.4 Hidrograma Unitario Sintético SCS y Tirante en Cauce
 - Hietogramas sintéticos: distribución **Uniforme**, **Bloques Alternos** y **NRCS SCS Tipo II**.
@@ -75,6 +78,7 @@ $$Q_p = \frac{C \cdot i \cdot A}{360} \quad [\text{m}^3/\text{s}], \quad i \text
 - **Tirante estimado en sección transversal (Manning):** se resuelve numéricamente (bisección) el tirante $h$ tal que:
   $$Q(h) = \frac{1}{n} A(h) R_h(h)^{2/3} S^{1/2} \approx Q_p$$
   con $n = 0.035$ por defecto (cauce agrícola natural).
+- **Lluvia sin escurrimiento directo ($P \le I_a \Rightarrow Q = 0$):** cuando el balance SCS-CN no produce escurrimiento directo y no existe `runoff_c_override`, el caudal efectivo enrutado se fija en $0\;\text{m}^3/\text{s}$, evitando reportar tirantes o velocidades artificiales en el cauce (el caudal Racional queda solo como referencia informativa en `summary_metrics`).
 
 ---
 

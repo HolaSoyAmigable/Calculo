@@ -31,6 +31,7 @@ chmod +x infra/backups/backup_db.sh
 ```powershell
 .\infra\backups\restore_db.ps1 -BackupPath .\backups\hidroagro_backup_YYYYMMDD_HHMMSS.zip
 ```
+*(El script también admite archivos `.sql` sin comprimir.)*
 
 ### Linux / macOS
 ```bash

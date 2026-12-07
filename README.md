@@ -57,11 +57,11 @@
 Calculo/
 ├── hydrology-engine/     # Motor Python puro (CRS, IDW/TIN/Kriging, Horn, Priority-Flood, D8, SCS-CN, Racional, UH SCS, Riesgo)
 │   ├── src/hydrology_engine/
-│   └── tests/            # 24 pruebas unitarias y casos de referencia
+│   └── tests/            # 29 pruebas unitarias y casos de referencia
 ├── backend/              # API FastAPI (/api/v1), modelos PostGIS, migraciones Alembic, servicios y worker RQ
 │   ├── alembic/          # Migraciones 0001 a 0006
 │   ├── app/
-│   └── tests/            # 19 pruebas de integración y regresión
+│   └── tests/            # 20 pruebas de integración y regresión
 ├── frontend/             # SPA React + TypeScript + MapLibre 2D + Three.js 3D + ECharts
 │   └── src/
 ├── data/
@@ -151,10 +151,10 @@ docker compose down -v
 python -m venv .venv
 .venv\Scripts\pip.exe install -e ".\hydrology-engine[dev]" -e ".\backend[dev]"
 
-# 2. Pruebas unitarias del motor hidrológico (24 pruebas)
+# 2. Pruebas unitarias del motor hidrológico (29 pruebas)
 .venv\Scripts\pytest.exe hydrology-engine/tests -v
 
-# 3. Pruebas de integración y regresión de la API (19 pruebas en SQLite en memoria)
+# 3. Pruebas de integración y regresión de la API (20 pruebas en SQLite en memoria)
 .venv\Scripts\pytest.exe backend/tests -v
 
 # 4. Linter y verificación de tipos estricta (Python)
@@ -208,14 +208,14 @@ La pantalla de inicio de sesión incluye accesos rápidos para probar los 5 perf
 ## Resumen de la metodología hidrológica
 
 1. **Sistema de coordenadas:** Almacenamiento en **WGS 84 (`EPSG:4326`)** y reproyección automática a la zona **UTM WGS 84** correspondiente (`EPSG:326xx` / `EPSG:327xx`, en Querétaro `EPSG:32614`) para métricas exactas de área, pendientes, longitudes y volúmenes.
-2. **Terreno y flujo:** Pendientes con gradiente **Horn 3×3**, llenado de depresiones con **Priority-Flood** (con preservación opcional de depresiones reales) y acumulación de flujo **D8** mediante ordenamiento topológico de Kahn.
+2. **Terreno y flujo:** Pendientes con gradiente **Horn 3×3**, llenado de depresiones con **Priority-Flood** (con preservación opcional de depresiones reales y avance estricto en `float32` mediante `np.nextafter` para evitar planicies falsas a cualquier altitud, incluyendo 1024–2048 m.s.n.m.) y acumulación de flujo **D8** mediante ordenamiento topológico de Kahn.
 3. **Escurrimiento superficial (SCS-CN):**
    - Retención potencial máxima: `S = (25400 / CN) - 254` (mm)
    - Abstracción inicial: `Ia = λ · S` (`λ = 0.20` por defecto, configurable ej. `0.05`)
    - Escurrimiento directo: `Q = (P - Ia)^2 / (P - Ia + S)` si `P > Ia`, o `0` en caso contrario.
    - Ajuste por humedad antecedente **AMC I / II / III** (Chow et al., 1988) y ajuste opcional por pendiente (Sharpley & Williams, 1990).
-4. **Caudal pico e hidrograma:** Método Racional (`Q = C · i · A / 360`) con tiempo de concentración **Kirpich** o **SCS Lag** (incluye advertencia automática cuando el área supera el umbral recomendado) e **Hidrograma Unitario Triangular SCS** con distribución SCS Tipo II, bloques alternos o uniforme.
-5. **Hidráulica y riesgo:** Tirante y velocidad estimados en sección transversal mediante la ecuación de **Manning**, susceptibilidad a inundación en 5 clases y erosión hídrica relativa mediante **LS-RUSLE simplificado**.
+4. **Caudal pico e hidrograma:** Método Racional (`Q = C · i · A / 360`) con tiempo de concentración **Kirpich** o **SCS Lag** (`t_L = 0.001362 · L^0.8 · (1000/CN - 9)^0.7 · Y^-0.5` con `L` en metros y `Y` en %; si el ajuste AMC lleva el `CN` fuera de `[30, 99]`, se acota al rango válido emitiendo una advertencia en lugar de fallar) e **Hidrograma Unitario Triangular SCS** con distribución SCS Tipo II, bloques alternos o uniforme.
+5. **Hidráulica y riesgo:** Tirante y velocidad estimados en sección transversal mediante la ecuación de **Manning** (cuando el balance SCS-CN produce `Q = 0` sin override manual de `C`, el caudal efectivo enrutado es `0` y no se reporta tirante artificial en el cauce), susceptibilidad a inundación en 5 clases y erosión hídrica relativa mediante **LS-RUSLE simplificado**.
 
 > Todos los resultados modelados se etiquetan explícitamente como **RESULTADO ESTIMADO** e incluyen la nota de incertidumbre y la versión del motor (`Motor de simulación v1.0.0`).
 
@@ -250,8 +250,8 @@ Se incluyen scripts automatizados para PostgreSQL/PostGIS dentro de `infra/backu
 
 ```powershell
 # Windows (PowerShell)
-.\infra\backups\backup_db.ps1
-.\infra\backups\restore_db.ps1 -BackupFile .\backups\hidroagro_YYYYMMDD_HHMMSS.dump
+.\infra\backups\backup_db.ps1 -BackupDir .\backups -RetentionDays 7
+.\infra\backups\restore_db.ps1 -BackupPath .\backups\hidroagro_backup_YYYYMMDD_HHMMSS.zip
 ```
 
 ```bash

@@ -3,7 +3,7 @@
 Este recorrido demuestra de extremo a extremo los **11 criterios de aceptación** usando los datos **sintéticos/demo de Querétaro, México**.
 
 ## Paso 1 — Arranque y Autenticación RBAC (1 min)
-1. Ejecutar `docker compose up --build` y abrir http://localhost:5173.
+1. Copiar `.env.example` a `.env`, ejecutar `docker compose up --build -d` y abrir http://localhost:5173.
 2. Iniciar sesión como **Administrador** (`admin@hidroagro.demo` / `Admin123!`) usando el acceso rápido.
 3. Mostrar brevemente la pestaña **Administración**: 5 roles RBAC, tabla editable **CN (NRCS TR-55)** y bitácora de auditoría.
 

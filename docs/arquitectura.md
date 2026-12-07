@@ -52,14 +52,14 @@ flowchart LR
 ## 2. Separación de Capas
 
 1. **`hydrology-engine/` (Dominio científico puro):** cero dependencias web ni ORM; versionado semánticamente (`1.0.0`), testeado unitariamente contra soluciones analíticas y DEMs sintéticos.
-2. **`backend/app/services/` (Lógica de aplicación):** orquesta el motor, persiste rasters GeoTIFF y overlays PNG, registra auditoría y genera reportes PDF/Excel.
-3. **`backend/app/api/v1/` (Capa de transporte):** contratos Pydantic v2 con validación estricta de unidades y rangos, control RBAC por dependencia y rate limiting.
+2. **`backend/app/services/` (Lógica de aplicación):** orquesta el motor, persiste rasters GeoTIFF y overlays PNG, limpia artefactos en disco al eliminar parcelas/DEMs/simulaciones, registra auditoría y genera reportes PDF (con escape XML seguro en ReportLab) y Excel.
+3. **`backend/app/api/v1/` (Capa de transporte):** contratos Pydantic v2 con validación estricta de unidades y rangos, control RBAC por dependencia (con protección contra auto-bloqueo del administrador) y rate limiting.
 4. **`backend/app/db/` (Persistencia):** SQLAlchemy 2.0 + GeoAlchemy2 (PostGIS `GEOMETRY(..., 4326)` en PostgreSQL con tipo portable WKT en SQLite para tests rápidos) + migraciones Alembic `0001`–`0006`.
-5. **`frontend/src/` (Presentación):** React + TypeScript strict con code-splitting (`vendor-react`, `vendor-maplibre`, `vendor-three`, `vendor-echarts`), modo claro/oscuro y paletas accesibles para daltonismo.
+5. **`frontend/src/` (Presentación):** React 18 + TypeScript strict con code-splitting (`vendor-maplibre`, `vendor-three`, `vendor-echarts`), deduplicación de refrescos JWT concurrentes y reintento `401` en descargas binarias, liberación de geometrías WebGL, modo claro/oscuro y paletas accesibles para daltonismo.
 
 ---
 
-## 3. Modelo de Datos (15 tablas)
+## 3. Modelo de Datos (17 tablas)
 
 | Tabla | Propósito |
 |---|---|
